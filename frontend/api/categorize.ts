@@ -21,11 +21,19 @@ const TIMEOUT_MS = Number(process.env.QDRANT_TIMEOUT_MS ?? 15000);
 
 type Hit = { score: number; payload: { category?: string; top_category?: string } };
 
-type Req = { query?: Record<string, string | string[] | undefined> };
+const MAX_QUERY_LENGTH = 256;
+
+type Req = { method?: string; query?: Record<string, string | string[] | undefined> };
 type Res = { status(code: number): Res; json(body: unknown): void };
 
 export default async function handler(req: Req, res: Res) {
-  const q = String(req.query?.q ?? "");
+  if (req.method && req.method !== "GET") {
+    res.status(405).json({ error: "Method not allowed", detail: "Use GET." });
+    return;
+  }
+
+  // A product name is short; anything past the cap is dropped.
+  const q = String(req.query?.q ?? "").slice(0, MAX_QUERY_LENGTH);
   if (!q.trim()) {
     res.status(200).json({ result: { categories: [] } });
     return;
